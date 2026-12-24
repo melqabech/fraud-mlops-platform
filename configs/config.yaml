@@ -74,6 +74,7 @@ retraining:
   valid_last_days: 2          # les 2 derniers jours étiquetés servent à choisir les seuils (4 : voir rapport 5.1)
   day_balanced_weights: true  # chaque jour pèse autant, quel que soit son volume
   max_champion_age_days: 10   # réentraînement planifié même sans dérive
+  excluded_days: []           # jours déclarés faux après vérification humaine (source en panne), jamais appris
 
 promotion:
   min_shadow_days: 3          # jours étiquetés en shadow avant décision

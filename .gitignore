@@ -1,6 +1,7 @@
 data/raw/*
 data/landing/
 data/quarantine/
+data/crashtest/
 !data/raw/.gitkeep
 mlruns/
 mlflow.db

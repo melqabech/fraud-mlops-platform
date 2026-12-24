@@ -1,0 +1,14 @@
+delai,panne,graines,alerte_psi_part,alerte_psi_delai_median,alerte_cusum_part,alerte_cusum_delai_median
+2,attaque,10,0,,0.7,9
+2,effondrement,10,0,,0.4,20.5
+2,fractionnement,10,0,,1,2.5
+2,heure,10,0,,0,
+2,historique,10,1,0,0,
+2,horaires,10,0,,1,3
+2,solde,10,1,0,0.1,12
+2,temoin,10,0,,0.3,9
+2,unite,10,1,0,0.5,12
+14,attaque,5,0,,0.6,21
+14,fractionnement,5,0,,1,14
+14,horaires,5,0,,1,14
+14,temoin,5,0,,0.4,18.5

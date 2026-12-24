@@ -1,0 +1,50 @@
+# Crash-test : pannes et règles fixées AVANT de lire les résultats.
+# Mise au point sur les graines `dev_seeds`, résultats publiés sur `eval_seeds`.
+
+stream:
+  source_days: [12, 17]     # jours de même régime que l'entraînement, jamais vus par le champion v1
+  history_days: [8, 11]     # jours étiquetés avant le début du flux
+  splits: 5                 # chaque jour est coupé en 5 parts disjointes : 6 x 5 = 30 jours simulés
+  n_days: 30
+  n_history: 7
+  failure_day: 6            # la panne commence au jour 6
+  data_failure_days: 10     # une panne de données dure 10 jours, puis la source est réparée
+  extra_fraud_days: [18, 31]  # fraudes (jamais utilisées ailleurs) pour le scénario d'attaque
+
+dev_seeds: [0, 1]
+eval_seeds: [100, 101, 102, 103, 104, 105, 106, 107, 108, 109]
+
+failures:
+  temoin:          {famille: aucune, titre: "Aucune panne (témoin)"}
+  unite:           {famille: donnees, titre: "Montants envoyés en centimes (x 100)"}
+  historique:      {famille: donnees, titre: "Historique du destinataire vide"}
+  solde:           {famille: donnees, titre: "Solde du destinataire remplacé par 0"}
+  heure:           {famille: donnees, titre: "Horloge décalée d'une heure"}
+  horaires:        {famille: fraudeurs, titre: "Fraudeurs qui agissent aux heures normales"}
+  fractionnement:  {famille: fraudeurs, titre: "Fraudes découpées en 5 petits montants"}
+  attaque:         {famille: fraudeurs, titre: "Trois fois plus de fraudes"}
+  effondrement:    {famille: volume, titre: "Volume normal divisé par 10"}
+
+policies:
+  figee:     {titre: "Modèle figé"}
+  actuelle:  {titre: "Règle actuelle (v1)", retrain: true, min_alert_features: 2}
+  sensible:  {titre: "Règle sensible (1 alerte suffit)", retrain: true, min_alert_features: 1}
+  nouvelle:  {titre: "Nouvelle règle (v2)", retrain: true, min_alert_features: 2, backup: true, cusum: true, adaptive_review: true}
+
+backup:                     # modèle de secours sans la source en panne
+  groups:
+    montant:    [amount, log_amount]
+    historique: [dest_n_tx_prev, dest_amount_prev, dest_days_active_prev, dest_is_new]
+    solde:      [oldbalance_dest, dest_balance_zero]
+    heure:      [hour_of_day]
+  psi_alert: 0.25           # même seuil d'alerte que la plateforme
+
+review_budget:              # seuil de vérification recalculé seulement si l'équipe est mal utilisée la veille
+  low: 0.5                  # moins de la moitié de la capacité demandée
+  high: 1.5                 # plus de 1,5 fois la capacité demandée
+
+cusum:                      # surveille la part des fraudes repérées, une fois les étiquettes reçues
+  k: 0.5                    # tolérance, en écarts types
+  h: 4.0                    # seuil d'alarme, en écarts types
+
+label_delays: [2, 14]       # délai des étiquettes, en jours

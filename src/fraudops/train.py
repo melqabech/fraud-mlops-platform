@@ -42,9 +42,9 @@ def day_balanced_weights(days: pd.Series) -> np.ndarray:
 
 
 def fit_lgbm(train: pd.DataFrame, valid: pd.DataFrame, features: list[str], cfg: dict,
-             weights: np.ndarray | None = None) -> lgb.LGBMClassifier:
+             weights: np.ndarray | None = None, n_jobs: int = 4) -> lgb.LGBMClassifier:
     params = dict(cfg["model"]["lgbm"])
-    model = lgb.LGBMClassifier(**params, random_state=cfg["model"]["seed"], n_jobs=4, verbose=-1)
+    model = lgb.LGBMClassifier(**params, random_state=cfg["model"]["seed"], n_jobs=n_jobs, verbose=-1)
     model.fit(
         to_matrix(train, features), train["is_fraud"], sample_weight=weights,
         eval_X=(to_matrix(valid, features),), eval_y=(valid["is_fraud"],),

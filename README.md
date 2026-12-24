@@ -19,8 +19,11 @@ Le rapport complet est dans [`reports/rapport.md`](reports/rapport.md).
 | Champion v1, test figé | PR-AUC **0,46** (IC 95 % 0,44-0,49), ROC-AUC 0,94, coût métier **−89,5 %** par rapport à « tout accepter » ; 1,5 client bloqué à tort par jour (règle fixée après lecture du test, voir rapport 4.2) |
 | Artefact PaySim | une règle d'une ligne (montant = solde d'origine) attrape 98 % des fraudes : variables exclues du modèle déployé, ablation documentée |
 | Flux simulé | dérive détectée au jour 18 ; challenger v2 entraîné au jour 23, promu au jour 28 après 3 jours de shadow ; coût **−55 %** contre le v1 figé sur les jours 29-31 |
-| Qualité | 25 tests dbt par lot (dont un test anti-fuite), contrat de données avec quarantaine, 28 tests unitaires et 1 test d'intégration |
+| Crash-test (v2) | 8 pannes provoquées, 4 règles, 10 tirages. Réapprendre sur des montants faux double presque la perte (43,5 % contre 24,1 % sans rien faire) ; la nouvelle règle l'évite (25,5 %), mais elle confond un vrai changement avec une panne (+26 % de coût sur le vrai flux). Conclusion : alerte automatique, diagnostic humain |
+| Qualité | 25 tests dbt par lot (dont un test anti-fuite), contrat de données avec quarantaine, 45 tests unitaires et 1 test d'intégration |
 | Service | FastAPI, latence p50 ≈ 8 ms (mesure locale, un client) ; champion décide, challenger journalisé en shadow |
+
+![Réapprendre sur des données fausses crée une deuxième panne](reports/figures/08_crashtest_unite.png)
 
 ## Architecture
 
@@ -69,6 +72,15 @@ mlflow ui --backend-store-uri sqlite:///mlflow.db
 
 Chaque étape existe aussi seule et elle est idempotente : `python -m fraudops ingest|dbt|score|drift|evaluate|promote|retrain --day N`.
 
+### Crash-test (sans PostgreSQL ni Airflow)
+
+```bash
+python scripts/crash_test.py features data/raw/paysim.csv   # variables hors ligne (DuckDB)
+python scripts/crash_test.py eval                           # 110 expériences, environ 35 min sur 4 cœurs
+python scripts/crash_test.py reel                           # les mêmes règles sur le vrai flux
+python scripts/crash_test.py report                         # tableaux et figures
+```
+
 ### Avec Docker
 
 ```bash
@@ -115,7 +127,8 @@ d'intégration contre un PostgreSQL de service et le chargement des DAG Airflow.
 
 ```
 configs/config.yaml        hypothèses : split, coûts, dérive, réentraînement, promotion
-src/fraudops/              ingest, costs, train, registry, drift, lifecycle, report, api/
+configs/crashtest.yaml     pannes, règles et tirages du crash-test
+src/fraudops/              ingest, costs, train, registry, drift, lifecycle, report, api/, crashtest/
 dbt/fraud_dbt/             modèles silver / gold, tests génériques et singuliers
 airflow/dags/              DAG quotidien + DAG d'amorçage
 docker/, docker-compose.yml
@@ -126,6 +139,6 @@ reports/                   rapport.md, figures/, tables/, drift/ (rapports Evide
 
 ## Limites principales
 
-Données simulées avec des artefacts forts ; coûts hypothétiques ; un seul réentraînement observé ;
-délai d'étiquetage optimiste ; compteur de capacité en mémoire dans l'API. Détail dans le rapport,
+Données simulées avec des artefacts forts ; coûts hypothétiques ; un seul réentraînement observé sur
+le vrai flux ; pannes du crash-test inventées ; délai d'étiquetage optimiste ; compteur de capacité en mémoire dans l'API. Détail dans le rapport,
 section 7.

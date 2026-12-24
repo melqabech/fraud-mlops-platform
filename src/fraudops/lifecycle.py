@@ -148,6 +148,16 @@ def retrain_trigger(day: int) -> str | None:
     return None
 
 
+def training_window(last: int, r: dict) -> list[int]:
+    """Les `window_days` derniers jours étiquetés, sans ceux qu'une personne a déclarés faux.
+
+    L'exclusion est manuelle : le PSI ne distingue pas une source en panne d'un vrai changement
+    d'activité, et se tromper coûte cher dans les deux sens (rapport, section 8).
+    """
+    bad = set(r.get("excluded_days") or [])
+    return [d for d in range(last, 0, -1) if d not in bad][: r["window_days"]][::-1]
+
+
 def retrain(day: int, force_reason: str | None = None) -> dict | None:
     cfg = load_config()
     reason = force_reason or retrain_trigger(day)
@@ -156,9 +166,10 @@ def retrain(day: int, force_reason: str | None = None) -> dict | None:
         return None
     r = cfg["retraining"]
     last = day - cfg["label_delay_days"]
-    first = last - r["window_days"] + 1
-    data = load_labeled(first, last, as_of_day=day)
-    valid_from = last - r["valid_last_days"] + 1
+    window = training_window(last, r)
+    data = load_labeled(window[0], last, as_of_day=day)
+    data = data[data["day"].isin(window)]
+    valid_from = window[-r["valid_last_days"]]
     train, valid = data[data["day"] < valid_from], data[data["day"] >= valid_from]
     if valid["is_fraud"].sum() < 20 or train["is_fraud"].sum() < 50:
         log.warning("jour %d : trop peu de fraudes étiquetées pour réentraîner", day)

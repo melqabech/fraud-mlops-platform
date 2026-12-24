@@ -14,6 +14,9 @@ détecter un changement et à y répondre sans tricher avec le temps**.
 Version allégée : PostgreSQL + dbt, MLflow, FastAPI, Evidently, Airflow, Docker Compose, CI.
 Pas de Kafka, Redis, Kubernetes ni Grafana.
 
+Version 2 : ajout d'un **crash-test** (section 8), 8 pannes provoquées et 4 règles de réaction comparées.
+Les sections 2 à 6 décrivent la version 1.2, dont les résultats sont inchangés.
+
 ## 2. Données
 
 PaySim : 6 362 620 transactions mobile money simulées, 744 pas d'une heure (31 jours),
@@ -335,10 +338,12 @@ flux** : les gains des jours 29-31 sont à lire comme optimistes.
 - **Coûts et contraintes hypothétiques**, sans aucune donnée CIH. Les résultats sont surtout
   sensibles à la capacité de vérification et à la tolérance aux faux blocages (section 4.1).
 - **Un seul cycle de réentraînement et de promotion observé** : on ne peut pas en tirer de
-  statistique sur la politique. Le −55 % porte sur 3 jours, dont un incomplet.
+  statistique sur la politique. Le −55 % porte sur 3 jours, dont un incomplet. Le crash-test
+  (section 8) rejoue des centaines de cycles, mais sur des pannes simulées.
 - **Délai d'étiquetage de 2 jours**, très optimiste. Avec des étiquettes à 30 ou 60 jours, la
   boucle champion / challenger serait beaucoup plus lente : il faudrait s'appuyer davantage sur
-  des signaux sans étiquette (dérive du score, taux d'alertes).
+  des signaux sans étiquette (dérive du score, taux d'alertes). Un délai de 14 jours est testé en
+  section 8.5.
 - **Périmètre** limité à TRANSFER et CASH_OUT, parce que PaySim n'a pas de fraude ailleurs.
 - **Le scoring du flux est rejoué par lots** à partir des mêmes variables que l'API, et non par des
   appels API en temps réel. Le compteur de capacité de l'API est en mémoire et ne tient que pour
@@ -347,7 +352,154 @@ flux** : les gains des jours 29-31 sont à lire comme optimistes.
   l'exécution locale et celle dans Docker (LightGBM multithread).
 - **Pas de suivi d'équité** : PaySim ne contient aucune variable sensible.
 
-## 8. Reproduire
+## 8. Crash-test : que fait la plateforme quand quelque chose casse ?
+
+Ajouté dans la version 2. Les versions 1.x n'avaient vécu qu'un seul incident, la rupture du jour 18.
+Ici, **8 pannes sont provoquées** et 4 règles de réaction sont comparées sur les mêmes jours.
+
+### 8.1 En bref
+
+- **Réapprendre sur des données fausses crée une deuxième panne.** Quand les montants arrivent en
+  centimes, la règle actuelle réapprend dessus. Une fois la source réparée, son modèle est faux :
+  la perte reste autour de 42 % du montant fraudé, contre 10 % pour un modèle qu'on n'a pas touché.
+- **Une nouvelle règle évite ce piège** : perte de 25,5 % au lieu de 43,5 % sur cette panne
+  (−18 points, IC 95 % de −20 à −16), sans perte mesurable quand tout va bien.
+- **Mais elle ne doit pas décider seule.** Sur le vrai flux, elle prend un vrai changement d'activité
+  (jour 18) pour une panne et coûte **26 % de plus** que la règle actuelle (781 M contre 621 M).
+- **Conclusion : l'alerte est automatique, le diagnostic est humain.** Avant de réapprendre, une
+  personne répond à une question : la source est-elle en panne, ou l'activité a-t-elle changé ?
+- **Une panne de source se voit le jour même, un changement chez les fraudeurs met 2,5 à 3 jours**
+  (et 14 jours si les étiquettes arrivent en 14 jours).
+
+### 8.2 Protocole
+
+- **Flux recomposé.** Le flux d'origine contient déjà une rupture. On part donc des jours 12 à 17, de
+  même régime, chacun coupé en 5 parts disjointes : 30 jours simulés d'environ 34 500 transactions et
+  54 fraudes. La capacité de vérification est réduite d'autant (300 par jour).
+- **Pannes.** Elles commencent au jour 6. Une panne de données dure 10 jours, puis la source est
+  réparée ; les autres durent jusqu'à la fin. L'argent perdu est toujours compté sur le vrai montant.
+- **Règles comparées** : modèle figé ; règle actuelle (section 3.6) ; règle « sensible » (une variable
+  en alerte suffit pour réapprendre) ; nouvelle règle (8.4).
+- **Mise au point séparée.** La nouvelle règle a été réglée sur 2 tirages (graines 0 et 1), puis figée.
+  Les résultats viennent de 10 autres tirages (graines 100 à 109). Les tirages recomposent les mêmes
+  jours d'origine : ils mesurent le hasard du découpage, pas celui d'un autre mois.
+- **Mesure** : perte totale (fraude non évitée, vérifications, blocages à tort) en % du montant fraudé,
+  jours 6 à 30. Écarts appariés : même tirage, deux règles.
+- **Le simulateur est contrôlé.** Il contourne PostgreSQL, dbt, MLflow et Airflow, mais utilise le même
+  code de coûts, de dérive et d'entraînement. Sur le vrai flux, il retrouve le même calendrier que la
+  plateforme (réentraînement au jour 23, promotion au jour 28 avec −47 %) et un coût proche
+  (621 M contre 640 M).
+
+### 8.3 Combien coûte chaque panne ?
+
+![Pertes par panne](figures/07_crashtest_pertes.png)
+
+| Panne | Modèle figé | Règle actuelle | Nouvelle règle | Nouvelle − actuelle (IC 95 %) |
+|---|---|---|---|---|
+| Aucune (témoin) | 10,2 % | 10,2 % | 10,2 % | 0,0 [0,0 ; 0,1] |
+| **Montants en centimes** | 24,1 % | **43,5 %** | 25,5 % | **−18,0 [−20,0 ; −16,0]** |
+| Historique du destinataire vide | 11,3 % | 11,4 % | 11,2 % | −0,1 [−0,6 ; 0,3] |
+| Solde du destinataire à 0 | 12,7 % | 13,2 % | 13,0 % | −0,2 [−1,4 ; 1,1] |
+| Horloge décalée d'une heure | 10,6 % | 10,8 % | 10,7 % | 0,0 [−0,1 ; 0,0] |
+| Fraudeurs aux heures normales | 17,1 % | 17,0 % | 17,0 % | −0,1 [−0,8 ; 0,6] |
+| **Fraudes découpées en 5** | 35,2 % | 33,7 % | 31,9 % | **−1,8 [−3,4 ; −0,1]** |
+| Trois fois plus de fraudes | 11,6 % | 10,8 % | 10,8 % | 0,0 [−0,1 ; 0,0] |
+| **Volume normal divisé par 10** | 9,2 % | 6,6 % | 5,2 % | **−1,5 [−2,1 ; −0,8]** |
+
+La règle « sensible » fait comme la règle actuelle : réagir plus vite n'aide pas si on réagit mal.
+
+**La deuxième panne.** Pendant les 10 jours de montants faux, toutes les règles perdent autant (46 à
+49 %). La différence vient après la réparation.
+
+![Montants en centimes](figures/08_crashtest_unite.png)
+
+Le modèle figé revient à 10 % le jour même. Celui de la règle actuelle a appris que « 100 fois plus »
+est normal. Il a été promu parce qu'il était meilleur *pendant* la panne : la comparaison champion
+contre challenger ne protège pas de ce piège.
+
+### 8.4 La nouvelle règle, morceau par morceau
+
+| Morceau | Ce qu'il fait | Verdict |
+|---|---|---|
+| Ne pas apprendre sur les jours suspects | les jours où une source est en alerte (PSI ≥ 0,25) sont exclus | utile : évite la deuxième panne |
+| Budget de vérification | si la moitié de la capacité est inutilisée la veille (ou dépassée de 50 %), le seuil de vérification est recalculé pour la remplir | utile quand le volume chute |
+| Alarme CUSUM | additionne les baisses de la part de fraudes repérées, une fois les étiquettes reçues | détecte ce que le PSI ne voit pas |
+| Modèle de secours | un modèle sans la source en panne prend le relais | **pas de gain mesuré**, et nuisible sur le vrai flux |
+
+Sur les montants en centimes, la nouvelle règle reste un peu moins bonne que ne rien faire (+1,4 point
+[0,2 ; 2,6]) : le modèle de secours, privé du montant, ne fait pas mieux que le champion. Ces verdicts
+viennent des périodes et des pannes où chaque morceau agit ; les morceaux n'ont pas été testés un par un.
+
+### 8.5 En combien de temps voit-on la panne ?
+
+| Panne | PSI (sans étiquettes) | CUSUM (étiquettes à J+2) | CUSUM (étiquettes à J+14) |
+|---|---|---|---|
+| Montants, historique ou solde faux | **le jour même**, 10 tirages sur 10 | – | – |
+| Fraudes découpées en 5 | jamais | **2,5 jours**, 10 sur 10 | 14 jours, 5 sur 5 |
+| Fraudeurs aux heures normales | jamais | **3 jours**, 10 sur 10 | 14 jours, 5 sur 5 |
+| Trois fois plus de fraudes | jamais | 9 jours, 7 sur 10 | 21 jours, 3 sur 5 |
+| Horloge décalée, volume divisé par 10 | jamais | jamais ou tard (4 sur 10) | non testé |
+| Aucune panne | 0 fausse alerte | fausse alerte dans **3 tirages sur 10** (25 jours) | 2 sur 5 |
+
+*Délais médians depuis le début de la panne, parmi les tirages où l'alerte sonne.*
+
+- Le PSI regarde toutes les transactions. Les fraudes en sont 0,15 % : un changement chez les fraudeurs
+  y est invisible.
+- **Voir n'est pas réparer.** Les fraudeurs aux heures normales sont vus en 3 jours, mais la perte ne
+  baisse pas (17,0 %) : sans le signal de l'heure, les autres variables de PaySim ne les séparent
+  sans doute plus assez.
+- **Avec des étiquettes à 14 jours**, réapprendre n'apporte plus rien en 25 jours (5 tirages). La
+  nouvelle règle n'aide encore que sur les fraudes découpées (−1,3 point [−1,9 ; −0,7]).
+- Le PSI ne voit pas non plus la chute du volume. Dans la plateforme, c'est un test dbt sur la taille
+  du lot qui s'en charge, seulement sous 10 % du volume habituel.
+
+### 8.6 Le contrôle qui change la conclusion : le vrai flux
+
+Les 4 règles ont ensuite été rejouées sur les vrais jours 14 à 31, sans panne provoquée. Au jour 18,
+l'activité change vraiment : le volume est divisé par 20.
+
+| Coût (M) | Figé | Actuelle | Nouvelle |
+|---|---|---|---|
+| Jours 14-17 | 154 | 154 | 154 |
+| Jours 18-28 | 415 | 415 | **521** |
+| Jours 29-31 | 116 | **52** | 106 |
+| Total | 686 | **621** | 781 |
+
+Le PSI de l'heure passe en alerte et n'en sort plus. La nouvelle règle croit à une horloge en panne :
+elle bascule sur le modèle de secours (jours 19 à 22, 305 M contre 161 M), et elle ne réapprend jamais.
+C'est exactement l'erreur inverse de la « deuxième panne ».
+
+**Le PSI dit que les données ont changé, il ne dit pas pourquoi.** Aucune des deux règles automatiques
+n'est bonne dans les deux cas :
+
+| | Règle actuelle (réapprend) | Nouvelle règle (n'apprend plus) |
+|---|---|---|
+| La source est en panne | 43,5 % de perte | **25,5 %** |
+| L'activité a vraiment changé | **621 M** | 781 M |
+
+### 8.7 Ce qui change dans la plateforme
+
+La règle quotidienne du DAG reste celle de la version 1.2. Un seul ajout : `retraining.excluded_days`
+(`configs/config.yaml`), la liste des jours qu'une personne a déclarés faux. Le réentraînement les
+remplace par des jours plus anciens. Consigne en cas d'alerte sur une source :
+
+1. suspendre la promotion et regarder la source (unité, valeurs vides, horloge) ;
+2. si c'est une panne : la réparer, puis ajouter ces jours à `excluded_days` ;
+3. si c'est un vrai changement : laisser la plateforme réapprendre.
+
+La suspension de la promotion est une consigne, elle n'est pas automatisée. Le gain de cette
+organisation n'a pas été mesuré : il suppose que la personne donne la bonne réponse à temps. Pendant la
+panne des montants, un jour simulé coûte 37 M au lieu de 8 M : la vitesse de réparation compte autant
+que le modèle.
+
+### 8.8 Limites du crash-test
+
+- Pannes inventées et franches (×100, tout à 0). Une panne partielle serait plus difficile à voir.
+- Les jours 12 à 17 avaient déjà servi de test aux versions 1.x ; aucune donnée d'une autre période.
+- La durée de panne (10 jours) est une hypothèse : plus courte, la deuxième panne serait moins probable.
+- Une seule vraie rupture observée : le résultat de la section 8.6 est un exemple, pas une statistique.
+
+## 9. Reproduire
 
 ```bash
 python -m fraudops bootstrap && python -m fraudops simulate --html-days 16 20 && python -m fraudops report
@@ -356,3 +508,12 @@ python -m fraudops bootstrap && python -m fraudops simulate --html-days 16 20 &&
 Sorties : `reports/tables/*.csv` (test, blocages par jour, sensibilité, flux quotidien, PSI, événements du registre),
 `reports/figures/*.png`, `reports/drift/*.html`, `reports/results.json`. Durée totale :
 environ 15 minutes sur 4 cœurs.
+
+Crash-test (sans PostgreSQL ni Airflow, environ 45 minutes sur 4 cœurs) :
+
+```bash
+python scripts/crash_test.py features data/raw/paysim.csv
+python scripts/crash_test.py eval && python scripts/crash_test.py reel && python scripts/crash_test.py report
+```
+
+Sorties : `reports/tables/crashtest_*.csv`, `reports/results_crashtest.json`, figures 07 et 08.
