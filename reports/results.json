@@ -1,0 +1,222 @@
+{
+  "donnees": {
+    "n_total": 6362620,
+    "n_perimetre": 2770409,
+    "n_fraudes": 8213
+  },
+  "test_fige": {
+    "test_days": [
+      12,
+      17
+    ],
+    "n_test": 1035396,
+    "n_fraud_test": 1608,
+    "v1_pr_auc": 0.463348128547826,
+    "v1_pr_auc_ci95": [
+      0.43830784570567466,
+      0.49240712177869783
+    ],
+    "v1_roc_auc": 0.9446338348127306,
+    "v1_thresholds": {
+      "t_verify": 0.02717640344702934,
+      "t_block": 0.7069597309034424
+    },
+    "ablation_pr_auc": 0.9986329074416936,
+    "table": [
+      {
+        "strategie": "Tout accepter (sans modèle)",
+        "pr_auc": NaN,
+        "roc_auc": NaN,
+        "cout_total": 2488523864.3999996,
+        "reduction_cout_vs_tout_accepter": 0.0,
+        "rappel_fraudes": 0.0,
+        "rappel_montant": 0.0,
+        "verifications_par_jour": 0.0,
+        "blocages_par_jour": 0.0,
+        "faux_blocages_par_jour": 0.0,
+        "precision_alertes": NaN
+      },
+      {
+        "strategie": "Règle existante PaySim (isFlaggedFraud → bloquer)",
+        "pr_auc": NaN,
+        "roc_auc": NaN,
+        "cout_total": 2483095046.9,
+        "reduction_cout_vs_tout_accepter": 0.0021815412653510835,
+        "rappel_fraudes": 0.0012437810945273632,
+        "rappel_montant": 0.002181541265351267,
+        "verifications_par_jour": 0.0,
+        "blocages_par_jour": 0.3333333333333333,
+        "faux_blocages_par_jour": 0.0,
+        "precision_alertes": 1.0
+      },
+      {
+        "strategie": "Règle artefact (montant = solde d'origine → bloquer)",
+        "pr_auc": NaN,
+        "roc_auc": NaN,
+        "cout_total": 300000000.0,
+        "reduction_cout_vs_tout_accepter": 0.8794466051574988,
+        "rappel_fraudes": 0.9800995024875622,
+        "rappel_montant": 0.8794466051574991,
+        "verifications_par_jour": 0.0,
+        "blocages_par_jour": 262.6666666666667,
+        "faux_blocages_par_jour": 0.0,
+        "precision_alertes": 1.0
+      },
+      {
+        "strategie": "Champion v1 déployé (sans soldes d'origine)",
+        "pr_auc": 0.463348128547826,
+        "roc_auc": 0.9446338348127306,
+        "cout_total": 261125976.001,
+        "reduction_cout_vs_tout_accepter": 0.8950679237050598,
+        "rappel_fraudes": 0.6573383084577115,
+        "rappel_montant": 0.89524401203046,
+        "verifications_par_jour": 1430.6666666666667,
+        "blocages_par_jour": 85.83333333333333,
+        "faux_blocages_par_jour": 1.5,
+        "precision_alertes": 0.11616661171557315
+      },
+      {
+        "strategie": "Ablation : modèle avec soldes d'origine (artefact)",
+        "pr_auc": 0.9986329074416936,
+        "roc_auc": 0.9998395596404602,
+        "cout_total": 97800.0,
+        "reduction_cout_vs_tout_accepter": 0.9999606995932814,
+        "rappel_fraudes": 0.9987562189054726,
+        "rappel_montant": 1.0,
+        "verifications_par_jour": 296.0,
+        "blocages_par_jour": 269.1666666666667,
+        "faux_blocages_par_jour": 1.5,
+        "precision_alertes": 0.47360660572102625
+      }
+    ]
+  },
+  "flux": {
+    "summary": {
+      "tous_les_jours": {
+        "cout_sans_modele": 7237035459.68,
+        "cout_cycle_de_vie": 640241139.929,
+        "cout_v1_fige": 704492573.903,
+        "gain_cycle_vs_v1": 0.09120242903063813
+      },
+      "jours_14_17": {
+        "cout_sans_modele": 1636390229.5900002,
+        "cout_cycle_de_vie": 158497282.23000002,
+        "cout_v1_fige": 158497282.23000002,
+        "gain_cycle_vs_v1": 0.0
+      },
+      "jours_18_31": {
+        "cout_sans_modele": 5600645230.090001,
+        "cout_cycle_de_vie": 481743857.69899994,
+        "cout_v1_fige": 545995291.673,
+        "gain_cycle_vs_v1": 0.1176776337706601
+      }
+    },
+    "events": [
+      {
+        "jour": 13,
+        "event": "champion_deployed",
+        "model_version": 1,
+        "details": {
+          "reason": "bootstrap",
+          "n_train": 847796,
+          "features": [
+            "is_transfer",
+            "amount",
+            "log_amount",
+            "hour_of_day",
+            "oldbalance_dest",
+            "dest_balance_zero",
+            "dest_n_tx_prev",
+            "dest_amount_prev",
+            "dest_days_active_prev",
+            "dest_is_new"
+          ],
+          "as_of_day": 13,
+          "thresholds": {
+            "t_block": 0.7069597309034424,
+            "t_verify": 0.02717640344702934
+          },
+          "train_days": [
+            1,
+            7
+          ],
+          "valid_days": [
+            8,
+            11
+          ],
+          "feature_set": "deployed",
+          "day_balanced": false,
+          "n_train_fraud": 1904
+        }
+      },
+      {
+        "jour": 23,
+        "event": "challenger_registered",
+        "model_version": 2,
+        "details": {
+          "reason": "age",
+          "thresholds": {
+            "t_block": 0.32240330386766475,
+            "t_verify": 0.008450590130343808
+          },
+          "train_days": [
+            15,
+            19
+          ],
+          "valid_days": [
+            20,
+            21
+          ],
+          "valid_pr_auc": 0.7206865239437528
+        }
+      },
+      {
+        "jour": 28,
+        "event": "promoted",
+        "model_version": 2,
+        "details": {
+          "shadow_days": [
+            24,
+            25,
+            26
+          ],
+          "cost_champion": 126700718.01099999,
+          "relative_gain": 0.4749063937173271,
+          "cost_challenger": 66529736.938999996,
+          "champion_version": 1
+        }
+      },
+      {
+        "jour": 31,
+        "event": "challenger_registered",
+        "model_version": 3,
+        "details": {
+          "reason": "drift",
+          "thresholds": {
+            "t_block": 0.7484566264139312,
+            "t_verify": 0.03625271369222936
+          },
+          "train_days": [
+            23,
+            27
+          ],
+          "valid_days": [
+            28,
+            29
+          ],
+          "valid_pr_auc": 0.6327021953625713
+        }
+      }
+    ]
+  },
+  "hypotheses_couts": {
+    "fraud_loss_rate": 1.0,
+    "review_cost": 50,
+    "review_catch_rate": 0.9,
+    "false_block_cost": 1000,
+    "review_capacity_per_day": 1500,
+    "min_block_precision": 0.5,
+    "valid_block_precision": 0.8
+  },
+  "label_delay_days": 2
+}

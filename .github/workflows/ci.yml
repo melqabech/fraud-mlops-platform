@@ -1,0 +1,49 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  lint-unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - run: pip install -r requirements-dev.txt
+      - run: ruff check src tests airflow scripts
+      - run: pytest -q -m "not integration"
+      - name: dbt parse (compilation du projet sans base)
+        run: dbt parse --profiles-dir dbt/fraud_dbt --project-dir dbt/fraud_dbt
+        env: {DO_NOT_TRACK: "1"}
+
+  integration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env: {POSTGRES_USER: fraud, POSTGRES_PASSWORD: fraud, POSTGRES_DB: fraud_it}
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U fraud" --health-interval 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - run: pip install -r requirements-dev.txt
+      - run: pytest -q -m integration
+        env:
+          FRAUDOPS_IT_DATABASE_URL: postgresql://fraud:fraud@localhost:5432/fraud_it
+          DO_NOT_TRACK: "1"
+
+  dag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: Import du DAG Airflow (sans erreur de parsing)
+        run: |
+          pip install "apache-airflow==3.1.8" --constraint "https://raw.githubusercontent.com/apache/airflow/constraints-3.1.8/constraints-3.12.txt"
+          python tests/check_dag.py

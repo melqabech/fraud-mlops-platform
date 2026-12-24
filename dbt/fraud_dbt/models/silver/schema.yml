@@ -1,0 +1,30 @@
+version: 2
+
+models:
+  - name: stg_transactions
+    description: Transactions nettoyées et typées (une ligne par transaction).
+    columns:
+      - name: tx_id
+        data_tests: [unique, not_null]
+      - name: type
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["CASH_IN", "CASH_OUT", "DEBIT", "PAYMENT", "TRANSFER"]
+      - name: amount
+        data_tests: [not_null]
+      - name: name_dest
+        data_tests: [not_null]
+      - name: day
+        data_tests: [not_null]
+  - name: stg_fraud_labels
+    description: Étiquettes de fraude disponibles à date (délai simulé).
+    columns:
+      - name: tx_id
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_transactions')
+                field: tx_id

@@ -1,0 +1,12 @@
+idee,variante,pr_auc,cout_M,fraudes_reperees,montant_intercepte,precision_alertes,verifications_par_jour,faux_blocages_par_jour,ecart_cout,pire_ecart,retenue
+-,Version 1.2 (référence),0.4686,162.1159,0.6487,0.8943,0.117,1404.8333,7.5833,0.0,0.0,False
+1,Classement par p x montant,0.4686,168.8112,0.5379,0.8899,0.1074,1261.1667,7.5833,0.0412,0.0761,False
+1,"Classement par p x montant^0,5",0.4686,161.5446,0.5936,0.8946,0.1125,1333.3333,7.5833,-0.0038,0.0267,False
+1,"Classement par p x montant^0,25",0.4686,156.5203,0.6246,0.8979,0.1151,1374.0,7.5833,-0.0344,-0.0228,False
+2,Activité du destinataire dans la journée,0.4681,167.7235,0.6546,0.8906,0.1187,1409.5,4.1667,0.0346,0.0514,False
+2,Rafales : nombre d'opérations,0.3846,365.9048,0.4841,0.761,0.1435,866.3333,18.75,1.2591,2.2305,False
+2,Rafales : part de gros transferts,0.3926,353.3931,0.5042,0.7692,0.132,946.5833,10.5833,1.1726,1.9786,False
+3,Un modèle par type,0.4363,211.5198,0.632,0.862,0.1126,1410.3333,16.75,0.3051,0.3385,False
+4,Montant / habitude du destinataire,0.467,165.0468,0.6481,0.8923,0.1166,1412.5,6.0,0.0187,0.0739,False
+5,Poids log(montant),0.4656,167.7146,0.6456,0.8906,0.117,1406.3333,3.5833,0.0345,0.0371,False
+5,Poids racine(montant),0.4365,159.2022,0.5942,0.8961,0.1123,1353.4167,4.8333,-0.0179,-0.0114,False

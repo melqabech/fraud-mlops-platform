@@ -1,0 +1,23 @@
+version: 2
+
+models:
+  - name: dest_daily_activity
+    description: Agrégat quotidien par compte destinataire.
+  - name: fct_scoring_features
+    description: Variables de scoring point-in-time (périmètre TRANSFER / CASH_OUT).
+    columns:
+      - name: tx_id
+        data_tests: [unique, not_null]
+      - name: amount
+        data_tests: [not_null]
+      - name: dest_n_tx_prev
+        data_tests: [not_null]
+      - name: hour_of_day
+        data_tests: [not_null]
+  - name: dest_profile
+    description: Profil courant des destinataires pour le scoring en ligne.
+    columns:
+      - name: name_dest
+        data_tests: [unique, not_null]
+  - name: training_set
+    description: Variables + étiquettes disponibles à date.

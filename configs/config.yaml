@@ -1,0 +1,84 @@
+# Configuration unique de la plateforme. Toutes les hypothèses métier sont ici,
+# explicites et modifiables : aucune n'est cachée dans le code.
+
+data:
+  raw_csv: data/raw/paysim.csv          # PaySim (6 362 620 transactions, 744 pas horaires)
+  landing_dir: data/landing             # zone d'atterrissage : un fichier par jour
+  quarantine_dir: data/quarantine       # lots refusés par le contrat de données
+  steps_per_day: 24                     # 1 pas PaySim = 1 heure
+
+# Découpage chronologique (jours de simulation, bornes incluses).
+split:
+  bootstrap_day: 13         # amorçage à la fin du jour 13 : étiquettes connues jusqu'au jour 11
+  train_days: [1, 7]        # entraînement du champion v1
+  valid_days: [8, 11]       # early stopping + choix des seuils (jamais le test)
+  test_days: [12, 17]       # test figé hors période (même régime), évalué une seule fois
+  stream_start_day: 14      # début de la simulation « production » par lots quotidiens
+  stream_end_day: 31
+
+# Périmètre scoré : PaySim ne contient de fraude que sur ces deux types.
+# Les autres types sont acceptés par règle (limite documentée dans le rapport).
+scope_types: [TRANSFER, CASH_OUT]
+
+# Les étiquettes de fraude ne sont pas connues au moment du paiement :
+# elles arrivent avec un délai (hypothèse optimiste, en vrai : semaines).
+label_delay_days: 2
+
+# Variables utilisées par le modèle déployé (toutes connues au moment de la décision).
+# Les soldes d'origine sont exclus volontairement : voir rapport, section « artefact PaySim ».
+features:
+  deployed: [is_transfer, amount, log_amount, hour_of_day, oldbalance_dest, dest_balance_zero,
+             dest_n_tx_prev, dest_amount_prev, dest_days_active_prev, dest_is_new]
+  full_with_artefact: [is_transfer, amount, log_amount, hour_of_day, oldbalance_dest, dest_balance_zero,
+                       dest_n_tx_prev, dest_amount_prev, dest_days_active_prev, dest_is_new,
+                       oldbalance_org, org_balance_zero, amount_to_balance]
+  feature_set: deployed
+
+model:
+  registered_name: fraud-paysim
+  experiment: fraud-paysim-lifecycle
+  seed: 42
+  lgbm:
+    n_estimators: 2000
+    learning_rate: 0.03
+    num_leaves: 31
+    min_child_samples: 200
+    subsample: 0.8
+    subsample_freq: 1
+    colsample_bytree: 0.8
+    reg_lambda: 1.0
+  early_stopping_rounds: 100
+
+# Coûts métier (unités monétaires du simulateur, « u.m. »). HYPOTHÈSES, pas des chiffres CIH.
+costs:
+  fraud_loss_rate: 1.0        # part du montant perdue si une fraude est acceptée
+  review_cost: 50             # coût d'une vérification (analyste / authentification renforcée)
+  review_catch_rate: 0.90     # part des fraudes interceptées par la vérification
+  false_block_cost: 1000      # coût d'un blocage à tort (appel client, friction, attrition)
+  review_capacity_per_day: 1500   # capacité de vérification de l'équipe (transactions / jour)
+  min_block_precision: 0.5        # objectif de gouvernance : au moins 1 fraude pour 1 client légitime bloqué
+  valid_block_precision: 0.8      # exigée sur CHAQUE jour de validation (marge pour tenir 0,5 ensuite)
+
+thresholds:
+  grid_size: 300              # nombre de quantiles candidats pour chaque seuil
+
+drift:
+  psi_warn: 0.10
+  psi_alert: 0.25
+  bins: 10
+  min_alert_features: 2       # nb de variables en alerte pour déclencher un réentraînement
+  monitored: [amount, hour_of_day, oldbalance_dest, dest_n_tx_prev, is_transfer, score]
+
+retraining:
+  window_days: 7              # fenêtre glissante de jours étiquetés
+  valid_last_days: 2          # les 2 derniers jours étiquetés servent à choisir les seuils (4 : voir rapport 5.1)
+  day_balanced_weights: true  # chaque jour pèse autant, quel que soit son volume
+  max_champion_age_days: 10   # réentraînement planifié même sans dérive
+
+promotion:
+  min_shadow_days: 3          # jours étiquetés en shadow avant décision
+  min_relative_gain: 0.05     # le challenger doit réduire le coût d'au moins 5 %
+
+quality:
+  min_hours_per_batch: 20     # complétude : un lot doit couvrir au moins 20 h sur 24
+  volume_warn_ratio: 0.10     # alerte (non bloquante) si volume < 10 % de la médiane des 7 jours

@@ -1,0 +1,75 @@
+# Version allégée : PostgreSQL + MLflow + API + Airflow. Pas de Kafka/Redis/Kubernetes/Grafana.
+# Démarrage : voir README (section « Lancer avec Docker »).
+x-fraudops-env: &fraudops-env
+  DATABASE_URL: postgresql://fraud:fraud@postgres:5432/fraud
+  MLFLOW_TRACKING_URI: http://mlflow:5000
+  PGHOST: postgres
+  PGPORT: "5432"
+  PGUSER: fraud
+  PGPASSWORD: fraud
+  PGDATABASE: fraud
+
+services:
+  postgres:
+    image: postgres:16
+    shm_size: 1gb        # /dev/shm par défaut (64 Mo) trop petit pour les requêtes parallèles
+    environment:
+      POSTGRES_USER: fraud
+      POSTGRES_PASSWORD: fraud
+      POSTGRES_DB: fraud
+    command: ["postgres", "-c", "shared_buffers=1GB", "-c", "work_mem=128MB", "-c", "max_wal_size=4GB"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/postgres-init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    ports: ["${PG_HOST_PORT:-5432}:5432"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fraud -d fraud"]
+      interval: 5s
+      retries: 20
+
+  mlflow:
+    build: {context: ., dockerfile: docker/mlflow.Dockerfile}
+    command: >
+      mlflow server --host 0.0.0.0 --port 5000
+      --backend-store-uri postgresql://fraud:fraud@postgres:5432/mlflow
+      --artifacts-destination /mlflow/artifacts
+      --allowed-hosts "mlflow,mlflow:5000,localhost,localhost:5000"
+    volumes: [mlartifacts:/mlflow/artifacts]
+    ports: ["5000:5000"]
+    depends_on: {postgres: {condition: service_healthy}}
+
+  api:
+    build: {context: ., dockerfile: docker/Dockerfile}
+    environment: *fraudops-env
+    ports: ["8000:8000"]
+    depends_on: [postgres, mlflow]
+
+  airflow:
+    build: {context: ., dockerfile: docker/airflow.Dockerfile}
+    command: standalone
+    environment:
+      <<: *fraudops-env
+      AIRFLOW__CORE__LOAD_EXAMPLES: "False"
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://fraud:fraud@postgres:5432/airflow
+      AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_ALL_ADMINS: "True"
+    volumes:
+      - ./airflow/dags:/opt/airflow/dags
+      - ./data:/opt/fraudops/data
+      - ./reports:/opt/fraudops/reports
+    ports: ["8080:8080"]
+    depends_on: {postgres: {condition: service_healthy}, mlflow: {condition: service_started}}
+
+  # Exécution sans Airflow : docker compose run --rm pipeline bootstrap / simulate
+  pipeline:
+    build: {context: ., dockerfile: docker/Dockerfile}
+    entrypoint: ["python", "-m", "fraudops"]
+    environment: *fraudops-env
+    volumes:
+      - ./data:/app/data
+      - ./reports:/app/reports
+    depends_on: [postgres, mlflow]
+    profiles: ["tools"]
+
+volumes:
+  pgdata:
+  mlartifacts:

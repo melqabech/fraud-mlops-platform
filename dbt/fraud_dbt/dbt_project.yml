@@ -1,0 +1,25 @@
+name: fraud_dbt
+version: "1.0.0"
+config-version: 2
+
+flags:
+  send_anonymous_usage_stats: false
+profile: fraud_dbt
+
+model-paths: ["models"]
+test-paths: ["tests"]
+macro-paths: ["macros"]
+target-path: "target"
+clean-targets: ["target", "dbt_packages"]
+
+vars:
+  steps_per_day: 24
+  scope_types: ["TRANSFER", "CASH_OUT"]
+  day: null            # si renseigné : (re)traite uniquement ce jour (idempotent)
+
+models:
+  fraud_dbt:
+    silver:
+      +schema: silver
+    gold:
+      +schema: gold

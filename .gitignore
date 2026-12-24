@@ -1,0 +1,13 @@
+data/raw/*
+data/landing/
+data/quarantine/
+!data/raw/.gitkeep
+mlruns/
+mlflow.db
+dbt/fraud_dbt/target/
+dbt/fraud_dbt/logs/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.venv/
+.user.yml

@@ -1,0 +1,19 @@
+[project]
+name = "fraudops"
+version = "1.0.0"
+description = "Plateforme MLOps allégée de scoring de fraude (PaySim) : dbt, MLflow, FastAPI, Airflow"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["integration: nécessite PostgreSQL (FRAUDOPS_IT_DATABASE_URL)"]
+filterwarnings = ["ignore::DeprecationWarning"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["B008"]

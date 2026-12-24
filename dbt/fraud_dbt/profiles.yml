@@ -1,0 +1,12 @@
+fraud_dbt:
+  target: dev
+  outputs:
+    dev:
+      type: postgres
+      host: "{{ env_var('PGHOST', 'localhost') }}"
+      port: "{{ env_var('PGPORT', '5432') | int }}"
+      user: "{{ env_var('PGUSER', 'fraud') }}"
+      password: "{{ env_var('PGPASSWORD', 'fraud') }}"
+      dbname: "{{ env_var('PGDATABASE', 'fraud') }}"
+      schema: public
+      threads: 4

@@ -1,0 +1,24 @@
+version: 2
+
+sources:
+  - name: bronze
+    description: Données brutes chargées par lot par fraudops.ingest (contrat de données déjà vérifié).
+    schema: bronze
+    tables:
+      - name: raw_transactions
+        description: Transactions PaySim telles que reçues, sans étiquette de fraude.
+        columns:
+          - name: tx_id
+            data_tests: [not_null]
+          - name: batch_day
+            data_tests: [not_null]
+      - name: raw_fraud_labels
+        description: Étiquettes de fraude, livrées avec un délai (label_delay_days).
+        columns:
+          - name: tx_id
+            data_tests: [not_null]
+          - name: is_fraud
+            data_tests:
+              - accepted_values:
+                  arguments:
+                    values: [0, 1]

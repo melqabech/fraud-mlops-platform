@@ -1,0 +1,16 @@
+# Environnement du pipeline et de l'API (Python 3.12+)
+pandas>=2.2,<3        # Evidently 0.7 n'est pas compatible avec pandas 3
+pyarrow>=16
+numpy>=2.0
+scikit-learn>=1.5
+lightgbm>=4.5
+mlflow>=3.1,<4
+fastapi>=0.115
+uvicorn[standard]>=0.30
+pydantic>=2.7
+psycopg[binary]>=3.2
+pyyaml>=6
+dbt-core>=1.10,<1.12
+dbt-postgres>=1.9,<1.12
+evidently>=0.7,<0.8
+matplotlib>=3.8
